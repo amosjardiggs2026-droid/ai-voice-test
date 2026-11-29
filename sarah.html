@@ -836,10 +836,10 @@ function copyFn() {
     var rows = document.querySelectorAll(".row.bot");
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
-      if (row.getAttribute("data-copy")) continue;
+      if (row.querySelector(".copybtn")) continue;
       var host = row.querySelector(".text");
       if (!host) continue;
-      row.setAttribute("data-copy", "1");
+      if (!(host.textContent || "").trim()) continue;
       var tools = host.querySelector(".tools");
       if (!tools) {
         tools = document.createElement("div");
@@ -848,7 +848,7 @@ function copyFn() {
       }
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "icon";
+      b.className = "icon copybtn";
       b.textContent = "Copy";
       (function (btn, r) {
         btn.onclick = function () {
@@ -863,9 +863,15 @@ function copyFn() {
       tools.appendChild(b);
     }
   }
+  var timer = null;
+  function later() {
+    clearTimeout(timer);
+    timer = setTimeout(scan, 300);
+  }
   try {
-    var obs = new MutationObserver(function () { scan(); });
-    obs.observe(document.body, { childList: true, subtree: true });
+    var obs = new MutationObserver(later);
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    setInterval(scan, 1500);
     scan();
   } catch (e) {}
 }
