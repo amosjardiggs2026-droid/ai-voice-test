@@ -801,6 +801,75 @@ function bgFn(svg) {
   } catch (e) {}
 }
 
+function copyFn() {
+  function plain(row) {
+    var host = row.querySelector(".text") || row;
+    var c = host.cloneNode(true);
+    var rm = c.querySelectorAll(".tools, button");
+    for (var i = 0; i < rm.length; i++) {
+      if (rm[i].parentNode) rm[i].parentNode.removeChild(rm[i]);
+    }
+    return (c.textContent || "").trim();
+  }
+  function fallback(txt, done) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;left:-1000px;top:0;opacity:0";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, txt.length);
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      done(ok);
+    } catch (e) { done(false); }
+  }
+  function doCopy(txt, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { fallback(txt, done); });
+    } else {
+      fallback(txt, done);
+    }
+  }
+  function scan() {
+    var rows = document.querySelectorAll(".row.bot");
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (row.getAttribute("data-copy")) continue;
+      var host = row.querySelector(".text");
+      if (!host) continue;
+      row.setAttribute("data-copy", "1");
+      var tools = host.querySelector(".tools");
+      if (!tools) {
+        tools = document.createElement("div");
+        tools.className = "tools";
+        host.appendChild(tools);
+      }
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "icon";
+      b.textContent = "Copy";
+      (function (btn, r) {
+        btn.onclick = function () {
+          var t = plain(r);
+          if (!t) return;
+          doCopy(t, function (ok) {
+            btn.textContent = ok ? "Copied ✓" : "Could not copy";
+            setTimeout(function () { btn.textContent = "Copy"; }, 1800);
+          });
+        };
+      })(b, row);
+      tools.appendChild(b);
+    }
+  }
+  try {
+    var obs = new MutationObserver(function () { scan(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+    scan();
+  } catch (e) {}
+}
+
 var extraCss = "<style>.bar textarea{flex:1;background:transparent;border:0;outline:0;color:var(--text);font-size:16px;font-family:inherit;line-height:1.4;padding:10px 6px;min-width:0;resize:none;max-height:220px;overflow-y:auto}.bar textarea::placeholder{color:var(--muted)}</style>";
 
 var growJs = "<script>(function(){var t=document.getElementById('question');if(!t||t.tagName!=='TEXTAREA')return;var last='';function g(){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,220)+'px';}t.addEventListener('input',function(){last=t.value;g();});setInterval(function(){if(t.value!==last){last=t.value;g();}},250);g();})();<\/script>";
@@ -820,6 +889,7 @@ fetch(API, { method: "POST", body: JSON.stringify({ fn: "__page" }) })
       "<script>window.addEventListener('load'," + micFn.toString() + ");<\/script>" +
       "<script>window.addEventListener('load'," + voiceFn.toString() + ");<\/script>" +
       "<script>window.addEventListener('load'," + linkFn.toString() + ");<\/script>" +
+      "<script>window.addEventListener('load'," + copyFn.toString() + ");<\/script>" +
       "<script>window.addEventListener('load'," + historyFn.toString() + ");<\/script>" +
       "<script>window.addEventListener('load',function(){(" + loginFn.toString() + ")(" + JSON.stringify(CLIENT_ID) + "," + JSON.stringify(API) + "," + (LOGIN_GATE ? "true" : "false") + ");});<\/script>";
     document.open();
